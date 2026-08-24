@@ -58,10 +58,12 @@ graph TD
 
 ```mermaid
 graph LR
-    A[1. Pacman Packages] --> B[2. Render/Video Groups]
-    B --> C[3. CMake with HIP]
-    C --> D[4. Build 12 Threads]
-    D --> E[5. Test GPU Binary]
+    A[1. Pacman Packages] --> B[2. Download Models via HF CLI]
+    B --> C[3. Clone llama.cpp or Install via AUR]
+    C --> D[4. Export ROCm PATH]
+    D --> E[5. CMake with HIP]
+    E --> F[6. Build 12 Threads]
+    F --> G[7. Test GPU Binary]
 ```
 
 ---
@@ -84,12 +86,52 @@ Log out of your desktop session and log back in for group membership to update.
 
 ---
 
-## Step 2: Build llama.cpp for AMD ROCm
+## Step 2: Download Model Weights (HuggingFace CLI)
 
-Clean old build files if any exist:
+Install the HuggingFace CLI tool using either `pipx` or a Python virtual environment:
+
+### Method A: Using pipx (Recommended on Arch)
+```bash
+sudo pacman -S python-pipx
+pipx ensurepath
+pipx install "huggingface_hub[cli]"
+```
+
+### Method B: Using Python venv
+```bash
+python -m venv ~/.llm-env
+source ~/.llm-env/bin/activate
+pip install -U "huggingface_hub[cli]"
+```
+
+### Download Model Files
 
 ```bash
+# For GGUF quantized models (e.g., Qwen2.5-Coder 32B Q4_K_M):
+hf download bartowski/Qwen2.5-Coder-32B-Instruct-GGUF --include "*Q4_K_M.gguf*" --local-dir ./models
+
+# For official raw weights (SafeTensors):
+hf download Qwen/Qwen3.6-35B-A3B --local-dir ./models
+```
+
+---
+
+## Step 3: Get llama.cpp for AMD ROCm
+
+You can either clone and compile `llama.cpp` manually (recommended for custom flags), or install the pre-packaged ROCm build from the Arch AUR.
+
+### Option 1: Clone and Compile from Source (Recommended)
+
+```bash
+cd ~
+git clone https://github.com/ggerganov/llama.cpp
+cd llama.cpp
+
+# Clean previous build artifacts if re-building
 rm -rf build
+
+# Export ROCm binaries to system PATH
+export PATH=/opt/rocm/bin:$PATH
 ```
 
 Configure CMake with ROCm/HIP paths:
@@ -123,6 +165,16 @@ Compile using 12 threads for the Ryzen 5 9600X:
 cmake --build build --config Release -j 12
 ```
 
+### Option 2: Install via Arch AUR (yay / paru)
+
+If you prefer using an AUR helper instead of manual compilation:
+
+```bash
+yay -S llama.cpp-hip
+# or using paru:
+paru -S llama.cpp-hip
+```
+
 ### Verify GPU Acceleration
 
 Run a test prompt:
@@ -139,7 +191,7 @@ If text generates without "no usable GPU found" warnings, your GPU configuration
 
 ---
 
-## Step 3: Install & Configure LiteLLM
+## Step 4: Install & Configure LiteLLM
 
 Install LiteLLM with `pipx`:
 
@@ -164,7 +216,7 @@ EOF
 
 ---
 
-## Step 4: (Optional) Worker Agent Definition
+## Step 5: (Optional) Worker Agent Definition
 
 Create the subagent file for worker tasks:
 
@@ -192,7 +244,7 @@ Rules:
 
 ---
 
-## Step 5: Runtime Workflow
+## Step 6: Runtime Workflow
 
 ```
 +-----------------------------------------------------------------------------+
