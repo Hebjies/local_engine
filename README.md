@@ -306,7 +306,7 @@ litellm --config ~/litellm_config.yaml --port 4000
 
 #### 1 Agent Mode
 ```bash
-./build/bin/llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
+llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
   --port 8080 \
   --ctx-size 131072 \
   --parallel 1 \
@@ -320,7 +320,7 @@ litellm --config ~/litellm_config.yaml --port 4000
 
 #### 2 Agents Mode
 ```bash
-./build/bin/llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
+llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
   --port 8080 \
   --ctx-size 262144 \
   --parallel 2 \
@@ -336,7 +336,7 @@ litellm --config ~/litellm_config.yaml --port 4000
 
 #### 3 Agents Mode
 ```bash
-./build/bin/llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
+llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
   --port 8080 \
   --ctx-size 393216 \
   --parallel 3 \
