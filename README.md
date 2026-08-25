@@ -70,7 +70,7 @@ graph LR
 
 ## Step 1: Install Required Linux Packages
 
-Run this command to install the AMD ROCm SDK, compilers, and tools:
+AMD ROCm SDK, compilers, and tools:
 
 ```bash
 sudo pacman -S rocm-hip-sdk hipblas rocblas hip-runtime-amd python-pipx cmake git gcc
@@ -82,7 +82,7 @@ Add your user to the `render` and `video` groups so you can access the GPU witho
 sudo usermod -aG render,video $USER
 ```
 
-Log out of your desktop session and log back in for group membership to update.
+Close and re open konsole.
 
 ---
 
@@ -90,14 +90,8 @@ Log out of your desktop session and log back in for group membership to update.
 
 Install the HuggingFace CLI tool using either `pipx` or a Python virtual environment:
 
-### Method A: Using pipx (Recommended on Arch)
-```bash
-sudo pacman -S python-pipx
-pipx ensurepath
-pipx install "huggingface_hub[cli]"
-```
 
-### Method B: Using Python venv
+### Python venv
 ```bash
 python -m venv ~/.llm-env
 source ~/.llm-env/bin/activate
@@ -106,21 +100,44 @@ pip install -U "huggingface_hub[cli]"
 
 ### Download Model Files
 
-```bash
-# For GGUF quantized models (e.g., Qwen2.5-Coder 32B Q4_K_M):
-hf download bartowski/Qwen2.5-Coder-32B-Instruct-GGUF --include "*Q4_K_M.gguf*" --local-dir ./models
 
-# For official raw weights (SafeTensors):
-hf download Qwen/Qwen3.6-35B-A3B --local-dir ./models
+```bash
+# Download GGUF quantized model (e.g., Unsloth Qwen 3.8 27B Q3_K_M):
+huggingface-cli download unsloth/Qwen3.8-27B-GGUF \
+  Qwen3.8-27B-Q3_K_M.gguf \
+  --local-dir ~/Documents/llms
 ```
+
+### Understanding GGUF Quantization Options
+
+When browsing GGUF repositories like [`unsloth/Qwen3.8-27B-GGUF`](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/tree/main), you will see many files labeled `Q2_K`, `Q3_K_M`, `Q4_K_M`, `Q5_K_M`, and `Q8_0`.
+
+GGUF quantizes (compresses) model weights from 16-bit floating point down to smaller 3-bit, 4-bit, or 8-bit integers so a 27 Billion parameter model can run on consumer GPUs.
+
+```
++-------------------+--------------------+--------------------+----------------------------------------+
+| GGUF Quant Level  | Approximate Size   | VRAM Required      | 16GB GPU Compatibility (RX 9070 XT)    |
++-------------------+--------------------+--------------------+----------------------------------------+
+| Q2_K              | ~10.5 GB           | ~11.5 GB           | Fits easily, but lower output quality  |
+| Q3_K_M (Selected) | ~12.5 GB - 13.5 GB | ~13.5 GB - 14.5 GB | Optimal: Full model in VRAM + Context  |
+| Q4_K_M            | ~17.0 GB           | ~18.5 GB           | Exceeds 16GB VRAM (Spills over to RAM) |
+| Q5_K_M / Q8_0     | ~20.0 GB - 29.0 GB | ~22.0 GB - 31.0 GB | Requires multi-GPU or heavy RAM use    |
++-------------------+--------------------+--------------------+----------------------------------------+
+```
+
+#### Why `Q3_K_M` Was Selected for This Setup:
+
+* **VRAM Headroom (16GB GPU):** `Q3_K_M` uses ~12.5 GB to 13.5 GB for model weights, leaving ~2.5 GB to 3.5 GB of free VRAM headroom for runtime context cache and HIP driver buffers.
+* **Multi-Agent Context Growth:** When running 2-Agent or 3-Agent setups in Claude Code (131k–393k tokens), the context KV cache expands. Keeping model weights inside VRAM lets extra context spill into 32GB DDR5 @ 6000MHz RAM without crashing from VRAM Out-of-Memory (OOM) errors.
+* **Accuracy vs Size Tradeoff:** `Q3_K_M` (3-bit Medium K-Quant) uses higher precision on key attention/MLP layers, preserving high coding accuracy while remaining small enough to run fully offloaded on a single 16GB GPU.
 
 ---
 
 ## Step 3: Get llama.cpp for AMD ROCm
 
-You can either clone and compile `llama.cpp` manually (recommended for custom flags), or install the pre-packaged ROCm build from the Arch AUR.
+Clone and compile `llama.cpp` manually (recommended for custom flags), or install the pre-packaged ROCm build from the Arch AUR.
 
-### Option 1: Clone and Compile from Source (Recommended)
+### Clone and Compile from Source (Recommended)
 
 ```bash
 cd ~
@@ -165,16 +182,6 @@ Compile using 12 threads for the Ryzen 5 9600X:
 cmake --build build --config Release -j 12
 ```
 
-### Option 2: Install via Arch AUR (yay / paru)
-
-If you prefer using an AUR helper instead of manual compilation:
-
-```bash
-yay -S llama.cpp-hip
-# or using paru:
-paru -S llama.cpp-hip
-```
-
 ### Verify GPU Acceleration
 
 Run a test prompt:
@@ -183,11 +190,40 @@ Run a test prompt:
 HSA_OVERRIDE_GFX_VERSION=12.0.0 LD_LIBRARY_PATH=/opt/rocm/lib:/opt/rocm/lib64 ./build/bin/llama-cli \
   -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
   -ngl 99 \
-  -p "You are a helpful AI assistant. Question: Why is Linux great? Answer:" \
+  -p "You are an Electrical Engineer. Question: Who invented the radio? Answer:" \
   -n 128
 ```
 
 If text generates without "no usable GPU found" warnings, your GPU configuration is correct.
+
+### System-Wide Installation
+
+GPU now runs our local model! Now install `llama-server` system-wide so you can run them from any terminal directory:
+
+```bash
+cd ~/llama.cpp
+
+# Find llama.cpp folder if located elsewhere:
+find ~ -maxdepth 3 -type d -name "llama.cpp" 2>/dev/null
+
+# Install compiled binaries to system path (/usr/local/bin):
+sudo cmake --install build
+
+# Register shared library paths for ld.so:
+echo -e "/usr/local/lib\n/usr/local/lib64" | sudo tee /etc/ld.so.conf.d/usr-local.conf
+sudo ldconfig
+
+# Verify global installation:
+llama-server --version
+```
+
+You should get:  
+
+version: 0.1.0-dev (build 10427, commit 650913862)
+built with GNU 16.2.1 for Linux x86_64 
+
+
+
 
 ---
 
