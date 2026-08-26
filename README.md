@@ -247,8 +247,11 @@ model_list:
       model: openai/qwen-27b
       api_base: http://127.0.0.1:8080/v1
       api_key: sk-local
+      request_timeout: 300
 EOF
 ```
+
+Request timout is increased, due to power limitations.
 
 ---
 
@@ -282,6 +285,8 @@ Rules:
 
 ## Step 6: Runtime Workflow
 
+For our current setp up, 1 agent is the recommended approach.
+
 ```
 +-----------------------------------------------------------------------------+
 |                         Agent Mode Comparison Chart                         |
@@ -304,85 +309,35 @@ litellm --config ~/litellm_config.yaml --port 4000
 
 ### Terminal 2: llama-server Engine
 
-#### 1 Agent Mode
+#### n Agent Mode
 ```bash
 llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
   --port 8080 \
   --ctx-size 131072 \
-  --parallel 1 \
-  --n-gpu-layers 45 \
+  --parallel n \
+  --n-gpu-layers 99 \
   --flash-attn on \
-  -ctk q8_0 \
-  -ctv q8_0 \
-  -b 4096 \
-  -ub 4096
+  -ctk q4_0 \
+  -ctv q4_0 \
+  -b 2048 \
+  -ub 2048
 ```
-
-#### 2 Agents Mode
-```bash
-llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
-  --port 8080 \
-  --ctx-size 262144 \
-  --parallel 2 \
-  --cont-batching \
-  --n-gpu-layers 45 \
-  --flash-attn on \
-  -ctk q8_0 \
-  -ctv q8_0 \
-  -nkvo \
-  -b 4096 \
-  -ub 4096
-```
-
-#### 3 Agents Mode
-```bash
-llama-server -m llms/qwen3.8-27b/Qwen3.8-27B-Q3_K_M.gguf \
-  --port 8080 \
-  --ctx-size 393216 \
-  --parallel 3 \
-  --cont-batching \
-  --n-gpu-layers 45 \
-  --flash-attn on \
-  -ctk q8_0 \
-  -ctv q8_0 \
-  -nkvo \
-  -b 4096 \
-  -ub 4096
-```
+Where n = [1, 2, 3]
 
 Wait until output displays: `llama_server: listening on http://127.0.0.1:8080`
 
 ### Terminal 3: Claude Code CLI
 
-#### For 1 Agent Mode
+#### n Agent Mode
 ```bash
 export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
 export ANTHROPIC_API_KEY="sk-ant-dummy-key"
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-export CLAUDE_CODE_MAX_SUBAGENTS=0
+export CLAUDE_CODE_MAX_SUBAGENTS=n
 
 claude --model claude-3-5-sonnet-20241022
 ```
-
-#### For 2 Agents Mode
-```bash
-export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
-export ANTHROPIC_API_KEY="sk-ant-dummy-key"
-export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-export CLAUDE_CODE_MAX_SUBAGENTS=1
-
-claude --model claude-3-5-sonnet-20241022
-```
-
-#### For 3 Agents Mode
-```bash
-export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
-export ANTHROPIC_API_KEY="sk-ant-dummy-key"
-export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-export CLAUDE_CODE_MAX_SUBAGENTS=2
-
-claude --model claude-3-5-sonnet-20241022
-```
+Where n = [1, 2, 3]
 
 ---
 
